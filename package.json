@@ -1,0 +1,24 @@
+{
+  "name": "briefready",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BriefReady — Understand Before You Build. Full-stack requirements clarification and SRS platform.",
+  "scripts": {
+    "install:all": "npm ci --prefix server && npm ci --prefix client",
+    "db:init": "npm run db:init --prefix server",
+    "db:seed": "npm run db:seed --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "build": "npm run build --prefix client",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server",
+    "test:api": "node server/test/api.mjs"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
