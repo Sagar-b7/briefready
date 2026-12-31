@@ -18,7 +18,7 @@ import {
 import {
   analyseRequest,
   exportPublicSrs,
-  fetchHealth,
+  readiness,
   fetchSamples,
   regenerateUml,
   verifyDraft,
@@ -55,7 +55,8 @@ function classifyReqType(item) {
 
 export default function TryBriefReadyPage() {
   const location = useLocation();
-  const autoRanRef = useRef(false);
+  const active = useRef(null);
+  const [waiting, setWaiting] = useState(false);
 
   const [requestText, setRequestText] = useState(location.state?.initialPrompt || '');
   const [projectType, setProjectType] = useState('auto');
@@ -88,17 +89,29 @@ export default function TryBriefReadyPage() {
 
   useEffect(() => {
     fetchSamples().then((r) => setSamples(r.samples || [])).catch(() => {});
-    fetchHealth().then((r) => setEngine(r.engine || null)).catch(() => {});
+    readiness.check().then(r => setEngine(r?.engine || null));
+    return () => active.current?.abort();
   }, []);
 
   const handleAnalyse = async (overrideText, overrideType) => {
     const text = (overrideText !== undefined ? overrideText : requestText).trim();
     const type = overrideType !== undefined ? overrideType : projectType;
-    if (!text) return;
+    if (!text || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    const notice = setTimeout(() => setWaiting(true), 800);
+    setProjectType(type);
     setLoading(true);
     setError('');
     try {
-      const result = await analyseRequest(text, type);
+      const health = await readiness.wait(signal);
+      signal.throwIfAborted();
+      clearTimeout(notice);
+      setWaiting(false);
+      setEngine(health.engine || null);
+      const result = await analyseRequest(text, type, signal);
+      if (signal.aborted) return;
       setBrief(result);
       const qs = result.developerQuestions || [];
       const cats = result.questionCategories || [];
@@ -111,17 +124,25 @@ export default function TryBriefReadyPage() {
       setShowSamples(false);
       setShowOptions(false);
     } catch (err) {
-      setError(err.message);
+      if (signal.aborted) return;
+      if (!err.status) readiness.invalidate();
+      setError(err instanceof TypeError
+        ? 'Could not reach BriefReady. Check your connection and try again.'
+        : err.message);
     } finally {
-      setLoading(false);
+      clearTimeout(notice);
+      active.current = null;
+      if (!signal.aborted) {
+        setWaiting(false);
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (location.state?.autoRun && location.state?.initialPrompt && !autoRanRef.current) {
-      autoRanRef.current = true;
-      handleAnalyse(location.state.initialPrompt, 'auto');
-    }
+    if (!location.state?.autoRun || !location.state.initialPrompt) return;
+    const timer = setTimeout(() => handleAnalyse(location.state.initialPrompt, 'auto'), 0);
+    return () => clearTimeout(timer);
   }, [location.state]);
 
   // Refresh UML diagrams live whenever user finishes answering questions
@@ -317,6 +338,7 @@ export default function TryBriefReadyPage() {
 
         <div className="surface-card p-5 sm:p-6 space-y-4">
           <textarea
+            disabled={loading}
             rows={4}
             value={requestText}
             onChange={(e) => setRequestText(e.target.value)}
@@ -350,13 +372,13 @@ export default function TryBriefReadyPage() {
               onClick={() => handleAnalyse()}
               className="px-6 py-2.5 rounded-full bg-cobalt text-white text-sm font-medium hover:bg-cobalt-hover disabled:opacity-40 transition-colors inline-flex items-center gap-2 shadow-sm"
             >
-              {loading ? 'Analysing…' : 'Ask developer questions'}
+              {waiting ? 'Connecting…' : loading ? 'Analysing…' : error ? 'Try again' : 'Ask developer questions'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
 
           {/* Revealed only when user clicks Options */}
-          {showOptions && (
+          {showOptions && !loading && (
             <div className="pt-4 border-t border-paper-rule flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-medium text-ink-muted">Project type</label>
@@ -378,7 +400,7 @@ export default function TryBriefReadyPage() {
           )}
 
           {/* Revealed only when user clicks Examples */}
-          {showSamples && (
+          {showSamples && !loading && (
             <div className="pt-4 border-t border-paper-rule flex flex-wrap gap-2">
               <button
                 type="button"
@@ -407,8 +429,17 @@ export default function TryBriefReadyPage() {
             </div>
           )}
 
+          {waiting && (
+            <div role="status" className="flex items-center gap-3 rounded-xl bg-blue-50 p-4 text-sm text-ink">
+              <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border-2 border-cobalt border-t-transparent motion-safe:animate-spin" />
+              <div>
+                <strong>Preparing your workspace…</strong>
+                <p>Connecting to the server can take about a minute. Your analysis will start automatically.</p>
+              </div>
+            </div>
+          )}
           {error && (
-            <div className="p-3 rounded-xl bg-missing-bg border border-missing-border text-xs text-missing">
+            <div role="alert" className="p-3 rounded-xl bg-missing-bg border border-missing-border text-xs text-missing">
               {error}
             </div>
           )}
