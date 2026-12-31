@@ -24,6 +24,7 @@ import {
   verifyDraft,
 } from '../api.js';
 import { formatFullBriefText } from '../utils/formatters.js';
+import BriefProgress from '../components/BriefProgress.jsx';
 import VoiceInputButton from '../components/VoiceInputButton.jsx';
 import UmlDiagramViewer from '../components/UmlDiagramViewer.jsx';
 
@@ -99,14 +100,13 @@ export default function TryBriefReadyPage() {
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
-    const notice = setTimeout(() => setWaiting(true), 800);
+    setWaiting(true);
     setProjectType(type);
     setLoading(true);
     setError('');
     try {
       const health = await readiness.wait(signal);
       signal.throwIfAborted();
-      clearTimeout(notice);
       setWaiting(false);
       setEngine(health.engine || null);
       const result = await analyseRequest(text, type, signal);
@@ -129,7 +129,6 @@ export default function TryBriefReadyPage() {
         ? 'Could not reach BriefReady. Check your connection and try again.'
         : err.message);
     } finally {
-      clearTimeout(notice);
       active.current = null;
       if (!signal.aborted) {
         setWaiting(false);
@@ -372,7 +371,7 @@ export default function TryBriefReadyPage() {
               onClick={() => handleAnalyse()}
               className="px-6 py-2.5 rounded-full bg-cobalt text-white text-sm font-medium hover:bg-cobalt-hover disabled:opacity-40 transition-colors inline-flex items-center gap-2 shadow-sm"
             >
-              {waiting ? 'Connecting…' : loading ? 'Analysing…' : error ? 'Try again' : 'Ask developer questions'}
+              {waiting ? 'Reviewing…' : loading ? 'Analysing…' : error ? 'Try again' : 'Ask developer questions'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -429,14 +428,8 @@ export default function TryBriefReadyPage() {
             </div>
           )}
 
-          {waiting && (
-            <div role="status" className="flex items-center gap-3 rounded-xl bg-blue-50 p-4 text-sm text-ink">
-              <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border-2 border-cobalt border-t-transparent motion-safe:animate-spin" />
-              <div>
-                <strong>Preparing your workspace…</strong>
-                <p>Connecting to the server can take about a minute. Your analysis will start automatically.</p>
-              </div>
-            </div>
+          {loading && (
+            <BriefProgress text={requestText} type={projectType} waiting={waiting} />
           )}
           {error && (
             <div role="alert" className="p-3 rounded-xl bg-missing-bg border border-missing-border text-xs text-missing">
@@ -445,7 +438,7 @@ export default function TryBriefReadyPage() {
           )}
         </div>
 
-        <p className="text-center text-xs text-ink-faint mt-6">
+        <p hidden={loading} className="text-center text-xs text-ink-faint mt-6">
           {engine?.mode === 'live-llm' ? `Connected to ${engine.provider}` : 'Runs locally with deterministic verification'} &bull;{' '}
           <Link to="/register" className="underline hover:text-ink">
             Create an account
