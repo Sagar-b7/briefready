@@ -53,13 +53,14 @@ app.use((err, _req, res, next) => {
   res.status(status).json({ error: status === 500 ? 'Server error. Please try again.' : 'Check request size and JSON.' });
 });
 
-async function start() {
-  const dbStatus = await testDbConnection();
+function start() {
   const engine = getPublicEngineInfo();
 
-  app.listen(config.port, '0.0.0.0', () => {
+  app.listen(config.port, '0.0.0.0', async () => {
     console.log(`[BriefReady] Server listening on http://localhost:${config.port}`);
     console.log(`[BriefReady] Analysis engine: ${engine.mode} (${engine.model})`);
+    // The public analysis engine can serve requests while TiDB connects.
+    const dbStatus = await testDbConnection();
     if (dbStatus.connected) {
       console.log(`[BriefReady] MySQL connected: ${config.db.host}:${config.db.port}/${config.db.database}`);
     } else {

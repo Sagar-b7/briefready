@@ -8,7 +8,6 @@ import { runFullAnalysis } from '../analysisPipeline.js';
 import { reverifyBrief } from '../verifier.js';
 import { buildSpecification, proposeUpdatesFromReplies } from '../srsBuilder.js';
 import { generateUmlDiagrams } from '../umlGenerator.js';
-import { generateSrsDocxBuffer, generateSrsMarkdown, generateSrsPdfBuffer } from '../srsExporter.js';
 import { createRateLimiter } from '../auth.js';
 
 const router = express.Router();
@@ -38,7 +37,12 @@ const FALLBACK_PORTFOLIO = [
   },
 ];
 
-router.get('/health', async (_req, res) => {
+router.get('/health', async (req, res) => {
+  // Keep the full health check for operators. Public analysis never queries TiDB.
+  if (req.query.scope === 'analysis') {
+    res.set('Cache-Control', 'private, max-age=5');
+    return res.json({ ok: true, engine: getPublicEngineInfo() });
+  }
   await testDbConnection();
   res.set('Cache-Control', 'no-store');
   res.json({
@@ -239,6 +243,8 @@ router.post('/export/srs', publicAnalyseLimiter, async (req, res) => {
   };
 
   try {
+    const { generateSrsDocxBuffer, generateSrsMarkdown, generateSrsPdfBuffer } =
+      await import('../srsExporter.js');
     const fmt = String(format).toLowerCase();
     if (fmt === 'md' || fmt === 'markdown') {
       const md = generateSrsMarkdown(payload);

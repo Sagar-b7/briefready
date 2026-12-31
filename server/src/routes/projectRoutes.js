@@ -4,7 +4,6 @@ import { getDbStatus, query, withTransaction } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { runFullAnalysis } from '../analysisPipeline.js';
 import { quoteExistsInText } from '../verifier.js';
-import { generateSrsDocxBuffer, generateSrsMarkdown, generateSrsPdfBuffer } from '../srsExporter.js';
 import { generateUmlDiagrams } from '../umlGenerator.js';
 
 const router = express.Router();
@@ -980,6 +979,8 @@ router.get('/:id/srs/:srsId/export', requireAuth, async (req, res) => {
   const safeSlug = project.project_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'briefready';
 
   try {
+    const { generateSrsDocxBuffer, generateSrsMarkdown, generateSrsPdfBuffer } =
+      await import('../srsExporter.js');
     if (format === 'md' || format === 'markdown') {
       const md = generateSrsMarkdown(payload);
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');

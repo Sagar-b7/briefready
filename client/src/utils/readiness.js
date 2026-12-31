@@ -11,7 +11,7 @@ export function createReadiness(url) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), INTERVAL);
     try {
-      const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) return null;
       const data = await response.json();
       if (data?.ok !== true) return null;
