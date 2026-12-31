@@ -1,3 +1,5 @@
+import { createReadiness } from './utils/readiness.js';
+
 const origin = (import.meta.env.VITE_API_ORIGIN || '').trim().replace(/\/+$/, '');
 const API_BASE = origin + '/api';
 const TOKEN_KEY = 'briefready_auth_token';
@@ -51,7 +53,7 @@ async function request(path, options = {}) {
 }
 
 // Public & Health
-export const fetchHealth = () => request('/health');
+export const readiness = createReadiness(API_BASE + '/health');
 export const fetchSamples = () => request('/samples');
 export const fetchRules = () => request('/rules');
 export const fetchPublicPortfolio = () => request('/public/portfolio');
@@ -60,8 +62,8 @@ export const submitContactMessage = (payload) =>
   request('/public/contact', { method: 'POST', body: JSON.stringify(payload) });
 
 // No-login core flow
-export const analyseRequest = (text, projectType = 'auto') =>
-  request('/analyse', { method: 'POST', body: JSON.stringify({ text, projectType }) });
+export const analyseRequest = (text, projectType = 'auto', signal) =>
+  request('/analyse', { method: 'POST', signal, body: JSON.stringify({ text, projectType }) });
 export const verifyDraft = (brief) =>
   request('/verify', { method: 'POST', body: JSON.stringify({ brief }) });
 export const applyAnswers = (brief, replies) =>
