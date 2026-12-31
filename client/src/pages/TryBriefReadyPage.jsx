@@ -26,7 +26,6 @@ import {
 import { formatFullBriefText } from '../utils/formatters.js';
 import VoiceInputButton from '../components/VoiceInputButton.jsx';
 import UmlDiagramViewer from '../components/UmlDiagramViewer.jsx';
-import { renderAllDiagramsToPngMap } from '../utils/diagramExport.jsx';
 
 function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -281,6 +280,7 @@ export default function TryBriefReadyPage() {
       const diagrams = umlBundle?.diagrams || [];
       let diagramImages = {};
       if (format === 'docx' && diagrams.length > 0) {
+        const { renderAllDiagramsToPngMap } = await import('../utils/diagramExport.jsx');
         diagramImages = await renderAllDiagramsToPngMap(diagrams);
       }
       const projectName = `${brief.domain?.label || 'BriefReady Project'} Brief`;

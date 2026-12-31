@@ -53,7 +53,7 @@ async function request(path, options = {}) {
 }
 
 // Public & Health
-export const readiness = createReadiness(API_BASE + '/health');
+export const readiness = createReadiness(API_BASE + '/health?scope=analysis');
 export const fetchSamples = () => request('/samples');
 export const fetchRules = () => request('/rules');
 export const fetchPublicPortfolio = () => request('/public/portfolio');
