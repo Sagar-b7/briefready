@@ -38,6 +38,10 @@ async function register() {
 
 try {
   await once(server.stdout, 'data', { signal: AbortSignal.timeout(20000) });
+  const analysis = await api('/health?scope=analysis');
+  assert.equal(analysis.ok, true);
+  assert.equal(analysis.engine.provider, 'local');
+  assert.equal('database' in analysis, false);
   const health = await api('/health');
   assert.equal(health.database.connected, true);
   const draft = await api('/analyse', 'POST', { text: WORKED_EXAMPLE_REQUEST });
