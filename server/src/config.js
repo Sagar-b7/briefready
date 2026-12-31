@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -34,6 +35,9 @@ export const config = {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'briefready',
     connectTimeout: 10000,
+    ...(process.env.GITHUB_ACTIONS === 'true' && process.env.MYSQL_TEST_KEY_PATH
+      ? { serverPublicKey: readFileSync(process.env.MYSQL_TEST_KEY_PATH, 'utf8') }
+      : {}),
     ...(process.env.DB_SSL === 'true' ? { ssl: { rejectUnauthorized: true, verifyIdentity: true } } : {}),
   },
   devSeed: {
