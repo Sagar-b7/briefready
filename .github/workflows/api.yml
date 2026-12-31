@@ -1,0 +1,51 @@
+name: API and analysis
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: briefready_test
+          MYSQL_USER: integration
+          MYSQL_PASSWORD: disposable-mysql
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_NAME: briefready_test
+      DB_USER: integration
+      DB_PASSWORD: disposable-mysql
+      DB_CREATE: "false"
+      DEV_EMAIL: developer@example.test
+      DEV_PASSWORD: disposable-developer
+      LLM_PROVIDER: local
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --prefix server
+      - run: npm test
+      - name: Pin the test database authentication key
+        run: |
+          docker exec "${{ job.services.mysql.id }}" cat /var/lib/mysql/public_key.pem > "$RUNNER_TEMP/mysql-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/mysql-public.pem" -noout
+          echo "MYSQL_TEST_KEY_PATH=$RUNNER_TEMP/mysql-public.pem" >> "$GITHUB_ENV"
+      - run: npm run db:init
+      - run: npm run db:seed
+      - run: npm run test:api
